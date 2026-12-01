@@ -1,74 +1,124 @@
-% Alloy Charge Calculator with Alloy Database for MATLAB Mobile
-clc;
-fprintf('=== ALLOY CHARGE CALCULATOR ===\n');
-fprintf('1: Al6061   2: A356   3: ADC12\n');
-fprintf('4: Al6063   5: Pure Al  6: Other (Custom)\n\n');
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alloy Charge Calculator</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f5f8; margin: 0; padding: 16px; color: #1f2937; }
+    .card { max-width: 480px; margin: 0 auto 16px; background: #ffffff; padding: 18px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    h2 { margin: 0 0 14px; font-size: 1.2rem; color: #0f172a; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; }
+    .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px; }
+    label { font-size: 0.92rem; font-weight: 500; flex: 1; }
+    input, select { width: 135px; padding: 8px 10px; font-size: 1rem; border: 1px solid #cbd5e1; border-radius: 8px; text-align: right; background: #fff; }
+    select { text-align: left; }
+    input[readonly] { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
+    button { width: 100%; padding: 12px; background: #2563eb; color: #fff; font-size: 1.05rem; font-weight: 600; border: none; border-radius: 10px; cursor: pointer; margin-top: 6px; }
+    button:active { background: #1d4ed8; }
+    .out-val { font-weight: 700; color: #0f172a; background: #eff6ff !important; border-color: #bfdbfe !important; }
+  </style>
+</head>
+<body>
 
-choice = input('Select Base Alloy [1-6, default=1]: ');
-if isempty(choice), choice = 1; end
+  <div class="card">
+    <h2>Alloy Charge Calculator</h2>
+    <div class="row">
+      <label for="baseAlloy">Base Alloy</label>
+      <select id="baseAlloy" onchange="onAlloyChange()">
+        <option value="Al6061" selected>Al6061</option>
+        <option value="A356">A356</option>
+        <option value="ADC12">ADC12</option>
+        <option value="Al6063">Al6063</option>
+        <option value="Pure Al">Pure Al</option>
+        <option value="Other">Other</option>
+      </select>
+    </div>
+    <div class="row"><label>Base alloy weight (g)</label><input type="number" id="wBase" value="1500" step="any"></div>
+    <div class="row"><label>Target Ce (Wt%)</label><input type="number" id="targetCe" value="0.5" step="any"></div>
+    <div class="row"><label>Ce in Master alloy (Wt%)</label><input type="number" id="masterCe" value="10" step="any"></div>
+    <div class="row"><label>Target Mg (Wt%)</label><input type="number" id="targetMg" value="1.0" step="any"></div>
+    <div class="row"><label>Mg in base metal (Wt%)</label><input type="number" id="baseMg" value="0.7" step="any" readonly></div>
+    <div class="row"><label>Si in base metal (Wt%)</label><input type="number" id="baseSi" value="0.6" step="any" readonly></div>
+    <div class="row"><label>Cu in base metal (Wt%)</label><input type="number" id="baseCu" value="0.28" step="any" readonly></div>
+    <div class="row"><label>Mg in additive (Wt%)</label><input type="number" id="addMg" value="100" step="any"></div>
+    <div class="row"><label>Mg Recovery (%)</label><input type="number" id="recMg" value="90" step="any"></div>
+    <button onclick="calculateCharge()">Calculate Charge</button>
+  </div>
 
-switch choice
-    case 1 % Al6061
-        name = 'Al6061'; base_Mg = 0.70; def_tMg = 1.00; base_Si = 0.60; base_Cu = 0.28;
-    case 2 % A356
-        name = 'A356';   base_Mg = 0.35; def_tMg = 0.35; base_Si = 7.00; base_Cu = 0.10;
-    case 3 % ADC12
-        name = 'ADC12';  base_Mg = 0.15; def_tMg = 0.15; base_Si = 10.80; base_Cu = 2.50;
-    case 4 % Al6063
-        name = 'Al6063'; base_Mg = 0.65; def_tMg = 0.70; base_Si = 0.40; base_Cu = 0.05;
-    case 5 % Pure Al
-        name = 'Pure Al'; base_Mg = 0.00; def_tMg = 0.00; base_Si = 0.00; base_Cu = 0.00;
-    otherwise % Custom
-        name = 'Other';
-        base_Mg = input('Mg in base metal (wt%): ');
-        base_Si = input('Si in base metal (wt%): ');
-        base_Cu = input('Cu in base metal (wt%): ');
-        def_tMg = base_Mg;
-end
+  <div class="card">
+    <h2>Required Charge &amp; Final Composition</h2>
+    <div class="row"><label>Total Melt (g)</label><input class="out-val" id="outTotal" readonly></div>
+    <div class="row"><label>Required Al-10Ce (g)</label><input class="out-val" id="outCe" readonly></div>
+    <div class="row"><label>Required Mg / Al20Mg (g)</label><input class="out-val" id="outMg" readonly></div>
+    <div class="row"><label>Final Mg (Wt%)</label><input class="out-val" id="finalMg" readonly></div>
+    <div class="row"><label>Final Si (Wt%)</label><input class="out-val" id="finalSi" readonly></div>
+    <div class="row"><label>Final Cu (Wt%)</label><input class="out-val" id="finalCu" readonly></div>
+  </div>
 
-fprintf('Selected: %s (Base Mg=%.2f%%, Si=%.2f%%, Cu=%.2f%%)\n\n', name, base_Mg, base_Si, base_Cu);
+  <script>
+    const alloyDB = {
+      "Pure Al": { baseMg: 0.00, targetMg: 0.00, baseSi: 0.00, baseCu: 0.00, custom: false },
+      "Al6061":  { baseMg: 0.70, targetMg: 1.00, baseSi: 0.60, baseCu: 0.28, custom: false },
+      "A356":    { baseMg: 0.35, targetMg: 0.35, baseSi: 7.00, baseCu: 0.10, custom: false },
+      "ADC12":   { baseMg: 0.15, targetMg: 0.15, baseSi: 10.80, baseCu: 2.50, custom: false },
+      "Al6063":  { baseMg: 0.65, targetMg: 0.70, baseSi: 0.40, baseCu: 0.05, custom: false },
+      "Other":   { baseMg: 0.00, targetMg: 0.00, baseSi: 0.00, baseCu: 0.00, custom: true }
+    };
 
-W_base      = get_val('Base alloy weight (g): ', 1500);
-target_Ce   = get_val('Target Ce (wt%) [0.5]: ', 0.5);
-master_Ce   = get_val('Ce in Master alloy (wt%): ', 10);
-target_Mg   = get_val(sprintf('Target Mg (wt%) [%.2f]: ', def_tMg), def_tMg);
-add_Mg      = get_val('Mg in additive (100=Pure, 20=Al20Mg): ', 100);
-recovery_Mg = get_val('Mg Recovery (%): ', 90) / 100;
+    function onAlloyChange() {
+      const sel = document.getElementById("baseAlloy").value;
+      const d = alloyDB[sel];
+      ["baseMg", "baseSi", "baseCu"].forEach(id => {
+        const el = document.getElementById(id);
+        el.value = d[id];
+        el.readOnly = !d.custom;
+      });
+      document.getElementById("targetMg").value = d.targetMg;
+    }
 
-eff_base_Mg = base_Mg * recovery_Mg;
-eff_add_Mg  = add_Mg * recovery_Mg;
+    function calculateCharge() {
+      const W_base = parseFloat(document.getElementById("wBase").value) || 0;
+      const target_Ce = parseFloat(document.getElementById("targetCe").value) || 0;
+      const master_Ce = parseFloat(document.getElementById("masterCe").value) || 0;
+      const target_Mg = parseFloat(document.getElementById("targetMg").value) || 0;
+      const base_Mg = parseFloat(document.getElementById("baseMg").value) || 0;
+      const base_Si = parseFloat(document.getElementById("baseSi").value) || 0;
+      const base_Cu = parseFloat(document.getElementById("baseCu").value) || 0;
+      const add_Mg = parseFloat(document.getElementById("addMg").value) || 0;
+      const rec_Mg = (parseFloat(document.getElementById("recMg").value) || 0) / 100;
 
-if target_Ce == 0 || master_Ce == 0
-    W_Ce_alloy = 0;
-    if eff_add_Mg <= target_Mg
-        W_Mg_add = 0;
-    else
-        W_Mg_add = W_base * (target_Mg - eff_base_Mg) / (eff_add_Mg - target_Mg);
-    end
-else
-    A = [ (master_Ce - target_Ce),  -target_Ce;
-          -target_Mg,               (eff_add_Mg - target_Mg) ];
-    B = [ target_Ce * W_base;
-          (target_Mg - eff_base_Mg) * W_base ];
-    sol = A \ B;
-    W_Ce_alloy = max(0, sol(1));
-    W_Mg_add   = max(0, sol(2));
-end
+      const eff_base_Mg = base_Mg * rec_Mg;
+      const eff_add_Mg = add_Mg * rec_Mg;
+      let W_Ce = 0, W_Mg = 0;
 
-W_total  = W_base + W_Ce_alloy + W_Mg_add;
-final_Si = (W_base * base_Si) / W_total;
-final_Cu = (W_base * base_Cu) / W_total;
-final_Mg = ((W_base * eff_base_Mg) + (W_Mg_add * eff_add_Mg)) / W_total;
+      if (target_Ce === 0 || master_Ce === 0) {
+        W_Ce = 0;
+        W_Mg = (eff_add_Mg <= target_Mg) ? 0 : W_base * (target_Mg - eff_base_Mg) / (eff_add_Mg - target_Mg);
+      } else {
+        const a11 = master_Ce - target_Ce, a12 = -target_Ce;
+        const a21 = -target_Mg, a22 = eff_add_Mg - target_Mg;
+        const b1 = target_Ce * W_base, b2 = (target_Mg - eff_base_Mg) * W_base;
+        const det = a11 * a22 - a12 * a21;
+        if (Math.abs(det) > 1e-9) {
+          W_Ce = Math.max(0, (b1 * a22 - b2 * a12) / det);
+          W_Mg = Math.max(0, (a11 * b2 - a21 * b1) / det);
+        }
+      }
 
-fprintf('\n--- REQUIRED CHARGE ---\n');
-fprintf('Base Alloy (%s) : %.2f g\n', name, W_base);
-fprintf('Required Al-10Ce    : %.2f g\n', W_Ce_alloy);
-fprintf('Required Mg/Al20Mg  : %.2f g\n', W_Mg_add);
-fprintf('Total Melt Weight   : %.2f g\n', W_total);
-fprintf('--- FINAL COMPOSITION ---\n');
-fprintf('Final Mg: %.2f%% | Final Si: %.2f%% | Final Cu: %.2f%%\n', final_Mg, final_Si, final_Cu);
+      const W_total = W_base + W_Ce + W_Mg;
+      const final_Si = W_total > 0 ? (W_base * base_Si) / W_total : 0;
+      const final_Cu = W_total > 0 ? (W_base * base_Cu) / W_total : 0;
+      const final_Mg = W_total > 0 ? ((W_base * eff_base_Mg) + (W_Mg * eff_add_Mg)) / W_total : 0;
 
-function val = get_val(prompt, default_val)
-    val = input(prompt);
-    if isempty(val), val = default_val; end
-end
+      document.getElementById("outTotal").value = W_total.toFixed(2);
+      document.getElementById("outCe").value = W_Ce.toFixed(2);
+      document.getElementById("outMg").value = W_Mg.toFixed(2);
+      document.getElementById("finalMg").value = final_Mg.toFixed(2);
+      document.getElementById("finalSi").value = final_Si.toFixed(2);
+      document.getElementById("finalCu").value = final_Cu.toFixed(2);
+    }
+
+    calculateCharge();
+  </script>
+</body>
+</html>
