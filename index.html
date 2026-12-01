@@ -1,0 +1,74 @@
+% Alloy Charge Calculator with Alloy Database for MATLAB Mobile
+clc;
+fprintf('=== ALLOY CHARGE CALCULATOR ===\n');
+fprintf('1: Al6061   2: A356   3: ADC12\n');
+fprintf('4: Al6063   5: Pure Al  6: Other (Custom)\n\n');
+
+choice = input('Select Base Alloy [1-6, default=1]: ');
+if isempty(choice), choice = 1; end
+
+switch choice
+    case 1 % Al6061
+        name = 'Al6061'; base_Mg = 0.70; def_tMg = 1.00; base_Si = 0.60; base_Cu = 0.28;
+    case 2 % A356
+        name = 'A356';   base_Mg = 0.35; def_tMg = 0.35; base_Si = 7.00; base_Cu = 0.10;
+    case 3 % ADC12
+        name = 'ADC12';  base_Mg = 0.15; def_tMg = 0.15; base_Si = 10.80; base_Cu = 2.50;
+    case 4 % Al6063
+        name = 'Al6063'; base_Mg = 0.65; def_tMg = 0.70; base_Si = 0.40; base_Cu = 0.05;
+    case 5 % Pure Al
+        name = 'Pure Al'; base_Mg = 0.00; def_tMg = 0.00; base_Si = 0.00; base_Cu = 0.00;
+    otherwise % Custom
+        name = 'Other';
+        base_Mg = input('Mg in base metal (wt%): ');
+        base_Si = input('Si in base metal (wt%): ');
+        base_Cu = input('Cu in base metal (wt%): ');
+        def_tMg = base_Mg;
+end
+
+fprintf('Selected: %s (Base Mg=%.2f%%, Si=%.2f%%, Cu=%.2f%%)\n\n', name, base_Mg, base_Si, base_Cu);
+
+W_base      = get_val('Base alloy weight (g): ', 1500);
+target_Ce   = get_val('Target Ce (wt%) [0.5]: ', 0.5);
+master_Ce   = get_val('Ce in Master alloy (wt%): ', 10);
+target_Mg   = get_val(sprintf('Target Mg (wt%) [%.2f]: ', def_tMg), def_tMg);
+add_Mg      = get_val('Mg in additive (100=Pure, 20=Al20Mg): ', 100);
+recovery_Mg = get_val('Mg Recovery (%): ', 90) / 100;
+
+eff_base_Mg = base_Mg * recovery_Mg;
+eff_add_Mg  = add_Mg * recovery_Mg;
+
+if target_Ce == 0 || master_Ce == 0
+    W_Ce_alloy = 0;
+    if eff_add_Mg <= target_Mg
+        W_Mg_add = 0;
+    else
+        W_Mg_add = W_base * (target_Mg - eff_base_Mg) / (eff_add_Mg - target_Mg);
+    end
+else
+    A = [ (master_Ce - target_Ce),  -target_Ce;
+          -target_Mg,               (eff_add_Mg - target_Mg) ];
+    B = [ target_Ce * W_base;
+          (target_Mg - eff_base_Mg) * W_base ];
+    sol = A \ B;
+    W_Ce_alloy = max(0, sol(1));
+    W_Mg_add   = max(0, sol(2));
+end
+
+W_total  = W_base + W_Ce_alloy + W_Mg_add;
+final_Si = (W_base * base_Si) / W_total;
+final_Cu = (W_base * base_Cu) / W_total;
+final_Mg = ((W_base * eff_base_Mg) + (W_Mg_add * eff_add_Mg)) / W_total;
+
+fprintf('\n--- REQUIRED CHARGE ---\n');
+fprintf('Base Alloy (%s) : %.2f g\n', name, W_base);
+fprintf('Required Al-10Ce    : %.2f g\n', W_Ce_alloy);
+fprintf('Required Mg/Al20Mg  : %.2f g\n', W_Mg_add);
+fprintf('Total Melt Weight   : %.2f g\n', W_total);
+fprintf('--- FINAL COMPOSITION ---\n');
+fprintf('Final Mg: %.2f%% | Final Si: %.2f%% | Final Cu: %.2f%%\n', final_Mg, final_Si, final_Cu);
+
+function val = get_val(prompt, default_val)
+    val = input(prompt);
+    if isempty(val), val = default_val; end
+end
