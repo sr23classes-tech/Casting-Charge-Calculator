@@ -16,6 +16,7 @@
     button { width: 100%; padding: 12px; background: #2563eb; color: #fff; font-size: 1.05rem; font-weight: 600; border: none; border-radius: 10px; cursor: pointer; margin-top: 6px; }
     button:active { background: #1d4ed8; }
     .out-val { font-weight: 700; color: #0f172a; background: #eff6ff !important; border-color: #bfdbfe !important; }
+    .degas-val { font-weight: 700; color: #065f46; background: #ecfdf5 !important; border-color: #a7f3d0 !important; }
   </style>
 </head>
 <body>
@@ -42,6 +43,7 @@
     <div class="row"><label>Cu in base metal (Wt%)</label><input type="number" id="baseCu" value="0.28" step="any" readonly></div>
     <div class="row"><label>Mg in additive (Wt%)</label><input type="number" id="addMg" value="100" step="any"></div>
     <div class="row"><label>Mg Recovery (%)</label><input type="number" id="recMg" value="90" step="any"></div>
+    <div class="row"><label>Degassing Tablet (%)</label><input type="number" id="degasPct" value="0.2" step="any"></div>
     <button onclick="calculateCharge()">Calculate Charge</button>
   </div>
 
@@ -50,6 +52,7 @@
     <div class="row"><label>Total Melt (g)</label><input class="out-val" id="outTotal" readonly></div>
     <div class="row"><label>Required Al-10Ce (g)</label><input class="out-val" id="outCe" readonly></div>
     <div class="row"><label>Required Mg / Al20Mg (g)</label><input class="out-val" id="outMg" readonly></div>
+    <div class="row"><label>Degassing Tablets (g)</label><input class="degas-val" id="outDegas" readonly></div>
     <div class="row"><label>Final Mg (Wt%)</label><input class="out-val" id="finalMg" readonly></div>
     <div class="row"><label>Final Si (Wt%)</label><input class="out-val" id="finalSi" readonly></div>
     <div class="row"><label>Final Cu (Wt%)</label><input class="out-val" id="finalCu" readonly></div>
@@ -86,6 +89,7 @@
       const base_Cu = parseFloat(document.getElementById("baseCu").value) || 0;
       const add_Mg = parseFloat(document.getElementById("addMg").value) || 0;
       const rec_Mg = (parseFloat(document.getElementById("recMg").value) || 0) / 100;
+      const degas_Pct = parseFloat(document.getElementById("degasPct").value) || 0;
 
       const eff_base_Mg = base_Mg * rec_Mg;
       const eff_add_Mg = add_Mg * rec_Mg;
@@ -106,6 +110,7 @@
       }
 
       const W_total = W_base + W_Ce + W_Mg;
+      const W_degas = W_total * (degas_Pct / 100);
       const final_Si = W_total > 0 ? (W_base * base_Si) / W_total : 0;
       const final_Cu = W_total > 0 ? (W_base * base_Cu) / W_total : 0;
       const final_Mg = W_total > 0 ? ((W_base * eff_base_Mg) + (W_Mg * eff_add_Mg)) / W_total : 0;
@@ -113,6 +118,7 @@
       document.getElementById("outTotal").value = W_total.toFixed(2);
       document.getElementById("outCe").value = W_Ce.toFixed(2);
       document.getElementById("outMg").value = W_Mg.toFixed(2);
+      document.getElementById("outDegas").value = W_degas.toFixed(2);
       document.getElementById("finalMg").value = final_Mg.toFixed(2);
       document.getElementById("finalSi").value = final_Si.toFixed(2);
       document.getElementById("finalCu").value = final_Cu.toFixed(2);
